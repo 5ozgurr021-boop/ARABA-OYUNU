@@ -1,0 +1,299 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ultimate Drive</title>
+<style>
+*{margin:0;box-sizing:border-box}
+body{overflow:hidden;background:#86b9e8;font-family:Arial}
+canvas{display:block}
+#hud{position:absolute;top:18px;left:18px;color:white;
+text-shadow:0 2px 8px #000;font-weight:bold}
+#speed{font-size:38px}
+#controls{position:absolute;bottom:20px;width:100%;
+display:flex;justify-content:space-between;padding:0 20px}
+.group{display:flex;gap:12px}
+button{width:72px;height:72px;border-radius:22px;
+border:2px solid #ffffff99;background:#1119;color:white;
+font-size:30px;touch-action:none}
+#gas{background:#19a05dcc}
+#brake{background:#d32d42cc}
+#menu{position:absolute;inset:0;background:linear-gradient(#061322bb,#000e);
+display:flex;align-items:center;justify-content:center;
+flex-direction:column;gap:22px;color:white}
+#menu h1{font-size:36px;text-shadow:0 0 20px red}
+#menu button{width:220px;background:#d20e29}
+#msg{position:absolute;top:40%;width:100%;text-align:center;color:white;font-size:20px}
+</style>
+</head>
+<body>
+<div id="hud">
+ULTIMATE DRIVE
+<div id="speed">0 <small>KM/H</small></div>
+<div id="gear">VİTES 1</div>
+</div>
+<div id="msg"></div>
+<div id="controls">
+<div class="group">
+<button id="left">◀</button>
+<button id="right">▶</button>
+</div>
+<div class="group">
+<button id="brake">▼</button>
+<button id="gas">▲</button>
+</div>
+</div>
+<div id="menu">
+<h1>ULTIMATE DRIVE</h1>
+<p>3D Spor Araba Sürüşü</p>
+<button onclick="start()">OYUNA BAŞLA</button>
+<p id="loading">Grafikler yükleniyor...</p>
+</div>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {GLTFLoader} from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x91bce9);
+scene.fog=new THREE.FogExp2(0x9ab8cf,.0025);
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,700);
+camera.position.set(0,4,-9);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xc8e1ff,0x43533b,2));
+
+const sun=new THREE.DirectionalLight(0xffe4c0,3.2);
+sun.position.set(-40,60,-20);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-35;
+sun.shadow.camera.right=35;
+sun.shadow.camera.top=45;
+sun.shadow.camera.bottom=-45;
+scene.add(sun);
+
+function material(color,rough=.8,metal=0){
+return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+}
+function box(x,y,z,sx,sy,sz,m){
+let o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);
+o.position.set(x,y,z);
+o.castShadow=true;
+o.receiveShadow=true;
+scene.add(o);
+return o;
+}
+
+// Procedüral asfalt dokusu
+let tc=document.createElement('canvas');
+tc.width=512;tc.height=512;
+let cx=tc.getContext('2d');
+cx.fillStyle='#292d32';cx.fillRect(0,0,512,512);
+for(let i=0;i<18000;i++){
+cx.fillStyle=Math.random()>.5?'#41454a':'#191d22';
+cx.globalAlpha=Math.random()*.35;
+cx.fillRect(Math.random()*512,Math.random()*512,2,2);
+}
+cx.globalAlpha=1;
+for(let i=0;i<512;i+=64){
+cx.fillStyle='#353940';
+cx.fillRect(0,i,512,2);
+}
+let tex=new THREE.CanvasTexture(tc);
+tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+tex.repeat.set(2,30);
+tex.colorSpace=THREE.SRGBColorSpace;
+
+let roadMat=new THREE.MeshStandardMaterial({
+map:tex,roughness:.88
+});
+
+box(0,-.2,80,18,.4,500,roadMat);
+box(-9,-.05,80,.3,.1,500,material(0xffffff));
+box(9,-.05,80,.3,.1,500,material(0xffffff));
+
+for(let z=-160;z<330;z+=12){
+box(0,.02,z,.12,.04,5,material(0xffffff));
+}
+
+box(-40,-.7,80,62,1,500,material(0x527d42));
+box(40,-.7,80,62,1,500,material(0x527d42));
+
+// Dağlar
+for(let i=0;i<28;i++){
+let x=(Math.random()>.5?1:-1)*(30+Math.random()*100);
+let z=Math.random()*400-100;
+let h=20+Math.random()*50;
+let mesh=new THREE.Mesh(
+new THREE.ConeGeometry(20+Math.random()*30,h,5),
+material(0x667d8a));
+mesh.position.set(x,h/2-2,z);
+scene.add(mesh);
+}
+
+// Şehir
+for(let i=0;i<65;i++){
+let side=Math.random()>.5?1:-1;
+let z=Math.random()*400-100;
+let x=side*(14+Math.random()*28);
+let w=5+Math.random()*10;
+let h=8+Math.random()*45;
+let m=material([0x687681,0x8b999f,0x505b68,0xb1a99c][i%4]);
+box(x,h/2,z,w,h,w,m);
+for(let y=2;y<h-1;y+=3){
+for(let xx=-w/2+1;xx<w/2;xx+=2){
+box(x+xx,y,z+w/2+.03,.8,1.1,.04,
+material(0xffd99a,.35));
+}
+}
+}
+
+// Ağaçlar
+for(let i=0;i<100;i++){
+let side=Math.random()>.5?1:-1;
+let z=Math.random()*450-100;
+let x=side*(11+Math.random()*12);
+box(x,.9,z,.3,1.8,.3,material(0x60432c));
+let leaf=new THREE.Mesh(
+new THREE.SphereGeometry(1.6,8,8),
+material(0x2c6435));
+leaf.position.set(x,3,z);
+scene.add(leaf);
+}
+
+// Oyuncu aracı gerçek GLB model
+let car=new THREE.Group();
+scene.add(car);
+car.position.set(0,0,0);
+
+const loader=new GLTFLoader();
+loader.load(
+'https://cdn.3dassets.dev/assets/32488/v1/model.glb',
+g=>{
+let model=g.scene;
+model.scale.set(1,1,1);
+model.rotation.y=Math.PI;
+model.traverse(o=>{
+if(o.isMesh){
+o.castShadow=true;
+o.receiveShadow=true;
+}
+});
+car.add(model);
+document.getElementById('loading').innerText='Araba hazır!';
+},
+undefined,
+e=>{
+document.getElementById('loading').innerText=
+'Araba modeli yüklenemedi. İnternetini kontrol et.';
+}
+);
+
+// Trafik
+let traffic=[];
+for(let i=0;i<8;i++){
+let t=new THREE.Group();
+let body=material([0xeeeeee,0x222222,0x2255bb,0xffaa22][i%4],.25,.5);
+let m=new THREE.Mesh(new THREE.BoxGeometry(1.8,.7,3.8),body);
+m.position.y=.6;
+t.add(m);
+let cabin=new THREE.Mesh(new THREE.BoxGeometry(1.3,.6,1.5),
+material(0x24394b,.2));
+cabin.position.set(0,1,0);
+t.add(cabin);
+t.position.set(Math.random()*6-3,0,30+i*35);
+scene.add(t);
+traffic.push(t);
+}
+
+let keys={};
+function bind(id,k){
+let b=document.getElementById(id);
+b.onpointerdown=e=>{e.preventDefault();keys[k]=true};
+b.onpointerup=b.onpointercancel=b.onpointerleave=()=>keys[k]=false;
+}
+bind('gas','gas');bind('brake','brake');
+bind('left','left');bind('right','right');
+
+onkeydown=e=>keys[e.key]=true;
+onkeyup=e=>keys[e.key]=false;
+
+let speed=0,steer=0,playing=false;
+function start(){
+playing=true;
+document.getElementById('menu').style.display='none';
+}
+
+let clock=new THREE.Clock();
+
+function update(dt){
+if(playing){
+if(keys.gas)speed+=35*dt;
+else speed-=6*dt;
+if(keys.brake)speed-=65*dt;
+speed=Math.max(0,Math.min(220,speed));
+
+if(keys.left)steer+=2*dt;
+if(keys.right)steer-=2*dt;
+steer*=.96;
+steer=Math.max(-1,Math.min(1,steer));
+
+car.position.x+=steer*speed*.009;
+car.position.x=Math.max(-7,Math.min(7,car.position.x));
+
+traffic.forEach(t=>{
+t.position.z-=speed*dt*.35;
+if(t.position.z< -15){
+t.position.z=250+Math.random()*100;
+t.position.x=Math.random()*6-3;
+}
+if(Math.abs(t.position.z)<5&&Math.abs(t.position.x-car.position.x)<2){
+speed*=.92;
+document.getElementById('msg').innerText='ÇARPIŞMA!';
+}else{
+document.getElementById('msg').innerText='';
+}
+});
+}
+
+camera.position.x+=(car.position.x*.65-camera.position.x)*dt*2;
+camera.position.y=4.2;
+camera.position.z=-9;
+camera.lookAt(car.position.x,1,8);
+
+document.getElementById('speed').innerHTML=
+Math.round(speed)+' <small>KM/H</small>';
+document.getElementById('gear').innerText=
+'VİTES '+Math.max(1,Math.ceil(speed/40));
+}
+
+function animate(){
+requestAnimationFrame(animate);
+update(Math.min(clock.getDelta(),.05));
+renderer.render(scene,camera);
+}
+animate();
+
+onresize=()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+};
+</script>
+</body>
+</html>
